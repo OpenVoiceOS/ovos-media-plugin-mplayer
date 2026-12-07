@@ -41,7 +41,7 @@ class MplayerBaseService(MediaBackend):
         self.mpc.playing = True
         self._paused = False
         if self._track_start_callback:
-            self._track_start_callback(self.track_info().get('name', "track"))
+            self._track_start_callback("track")
 
     def handle_media_finished(self, evt):
         LOG.debug('mplayer playback ended')

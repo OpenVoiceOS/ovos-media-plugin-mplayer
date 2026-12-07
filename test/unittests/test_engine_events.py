@@ -149,6 +149,18 @@ class TestEngineEvents(unittest.TestCase):
         self.assertEqual(record["tracks"], ["track", None, "track", None])
         self.assertEqual(record["player"].count(PlayerState.STOPPED), 2)
 
+    def test_reader_thread_survives_a_start(self):
+        service, proc, record, changed = self._service("MplayerOCPAudioService")
+        proc.write_stdout("Starting playback...\n")
+        self.assertTrue(self._wait(changed, lambda: record["tracks"]))
+        readers = [t for t in threading.enumerate()
+                   if t.name == "MplayerStdoutEvents" and t.mpc is service.mpc]
+        self.assertEqual(len(readers), 1)
+        self.assertTrue(readers[0].is_alive())
+        proc.write_stdout("\n")
+        self.assertTrue(self._wait(changed, lambda: len(record["tracks"]) == 2))
+        self.assertEqual(record["tracks"], ["track", None])
+
 
 if __name__ == "__main__":
     unittest.main()
