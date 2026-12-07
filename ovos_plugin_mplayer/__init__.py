@@ -29,9 +29,8 @@ class MplayerBaseService(MediaBackend):
         self.tracks = []
         self.mpc = MplayerCtrl(mplayer_args=["-novideo"] if not video else [])
 
-        self.mpc.on_media_started = self.handle_media_started
-        self.mpc.on_media_finished = self.handle_media_finished
-        self.mpc.on_stderr = self.handle_mplayer_error
+        self.mpc.ee.on("mplayer_media_started", self.handle_media_started)
+        self.mpc.ee.on("mplayer_media_finished", self.handle_media_finished)
 
     # mplayer internals
     def handle_mplayer_error(self, evt):
@@ -42,7 +41,7 @@ class MplayerBaseService(MediaBackend):
         self.mpc.playing = True
         self._paused = False
         if self._track_start_callback:
-            self._track_start_callback(self.track_info().get('name', "track"))
+            self._track_start_callback("track")
 
     def handle_media_finished(self, evt):
         LOG.debug('mplayer playback ended')
