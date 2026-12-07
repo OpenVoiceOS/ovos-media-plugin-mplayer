@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.4a1](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/tree/0.2.4a1) (2026-12-07)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/compare/0.2.3a1...0.2.4a1)
+
+**Merged pull requests:**
+
+- fix: get\_track\_length returns None when playback stops between its two playing checks [\#31](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/pull/31) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.2.3a1](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/tree/0.2.3a1) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/compare/0.2.2a1...0.2.3a1)
