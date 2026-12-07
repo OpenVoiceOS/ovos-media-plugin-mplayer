@@ -158,7 +158,7 @@ class TestEvents(EngineCase):
         self.assertEqual(self.fake.poll(), 0)
 
     def test_late_start_line_after_load_ends_the_next_track(self):
-        """Documented limit ISSUE-late-start-line-after-load: the start line
+        """Documented limit OpenVoiceOS/ovos-media-plugin-mplayer#45: the start line
         of A arrives after load_track(B). It names B, the blank line of A
         ends B, and the real start and end of B report nothing."""
         self.assertTrue(self.service.load_track(A))
@@ -173,7 +173,7 @@ class TestEvents(EngineCase):
             (PlaybackEvent.END_OF_MEDIA, {"uri": B})])
 
     def test_no_blank_line_on_replace_loses_the_next_track(self):
-        """Documented limit ISSUE-no-blank-line-on-replace: with no blank
+        """Documented limit OpenVoiceOS/ovos-media-plugin-mplayer#46: with no blank
         line when loadfile replaces A, the reader ignores the start line of
         B, and the end of B reports nothing."""
         self.fake.blank_on_replace = False
