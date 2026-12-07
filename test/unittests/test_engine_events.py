@@ -1,165 +1,206 @@
-"""The engine events reach the plugin: reader thread, emitter, handler.
-
-Only the mplayer process is fake. Other test files put a stub
-``mplayerlib`` in ``sys.modules``, so each test imports the real package
-again and puts the old modules back after it.
-"""
-import importlib
+"""The engine events reach the plugin: reader thread, emitter, handler,
+reporter. Only the mplayer process and ``urlopen`` are fake."""
 import os
+import queue
 import sys
 import threading
 import unittest
 from unittest.mock import patch
 
-from ovos_utils.fakebus import FakeBus
-from ovos_utils.ocp import MediaState, PlayerState
+import pytest
 
-_MODULES = ("ovos_plugin_mplayer", "ovos_plugin_mplayer.mplayerlib")
+from ovos_plugin_manager.templates.media import PlaybackEvent
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+from fake_mplayer import FakeMplayer, FakeUrlopen  # noqa: E402
+
+import ovos_plugin_mplayer  # noqa: E402
+from ovos_plugin_mplayer import mplayerlib  # noqa: E402
+
+A = "file:///tmp/a.wav"
+B = "file:///tmp/b.wav"
 _TIMEOUT = 2
 
 
-class FakeProcess:
-    """Text pipes in place of the mplayer process."""
+class Recorder:
+    def __init__(self):
+        self.events = []
 
-    def __init__(self, *args, **kwargs):
-        self._fds = []
-        self.stdin, self._stdin_reader = self._pipe()
-        self._stdout_writer, self.stdout = self._pipe()
-        self._stderr_writer, self.stderr = self._pipe()
-        self._returncode = None
-
-    def _pipe(self):
-        r, w = os.pipe()
-        reader, writer = os.fdopen(r, "r"), os.fdopen(w, "w")
-        self._fds += [reader, writer]
-        return writer, reader
-
-    def write_stdout(self, line):
-        self._stdout_writer.write(line)
-        self._stdout_writer.flush()
-
-    def poll(self):
-        return self._returncode
-
-    def terminate(self):
-        self._returncode = 0
-
-    kill = terminate
-
-    def end_output(self):
-        self._returncode = 0
-        self._stdout_writer.close()
-        self._stderr_writer.close()
-
-    def close(self):
-        for f in self._fds:
-            f.close()
+    def __call__(self, event, **data):
+        self.events.append((event, data))
 
 
-class TestEngineEvents(unittest.TestCase):
+class EngineCase(unittest.TestCase):
+    service_class = "MplayerOCPAudioService"
 
     def setUp(self):
-        self._saved = {name: sys.modules.pop(name, None) for name in _MODULES}
-        self.plugin = importlib.import_module("ovos_plugin_mplayer")
-        self.mplayerlib = importlib.import_module("ovos_plugin_mplayer.mplayerlib")
-        print("mplayerlib:", self.mplayerlib.__file__)
-        self.assertTrue(self.mplayerlib.__file__.endswith(
+        print("plugin:", ovos_plugin_mplayer.__file__)
+        self.assertTrue(mplayerlib.__file__.endswith(
             os.path.join("ovos_plugin_mplayer", "mplayerlib.py")))
         self.processes = []
-        popen = patch.object(self.mplayerlib, "Popen", side_effect=self._new_process)
-        popen.start()
-        self.addCleanup(popen.stop)
+        for patcher in (
+                patch.object(mplayerlib, "Popen", side_effect=self._new_process),
+                patch.object(mplayerlib, "urlopen", FakeUrlopen())):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.service = getattr(ovos_plugin_mplayer, self.service_class)({})
+        self.addCleanup(self._shutdown)
+        self.fake = self.processes[-1]
+        self.fake.hold()
+        self.record = Recorder()
+        self.service.bind_event_reporter(self.record)
 
-    def tearDown(self):
-        for proc in self.processes:
-            proc.end_output()
+    def _shutdown(self):
+        self.service.shutdown()
         for thread in threading.enumerate():
-            if thread.name in ("MplayerStdoutEvents", "MplayerStderrEvents"):
+            if thread.name in ("MplayerStdoutEvents", "MplayerStderrEvents") \
+                    and thread.mpc is self.service.mpc:
                 thread.join(_TIMEOUT)
                 self.assertFalse(thread.is_alive(), thread.name)
-        for proc in self.processes:
-            proc.close()
-        for name, module in self._saved.items():
-            if module is None:
-                sys.modules.pop(name, None)
-            else:
-                sys.modules[name] = module
 
     def _new_process(self, *args, **kwargs):
-        proc = FakeProcess()
-        self.processes.append(proc)
-        return proc
+        self.processes.append(FakeMplayer(*args, **kwargs))
+        return self.processes[-1]
 
-    def _service(self, cls_name):
-        bus = FakeBus()
-        record = {"media": [], "player": [], "tracks": []}
-        changed = threading.Condition()
+    def deliver(self):
+        """The fake writes what it held; wait until the reader handled it."""
+        self.fake.release()
+        self.assertTrue(self.fake.settle(_TIMEOUT))
+        self.fake.hold()
 
-        def add(key, value):
-            with changed:
-                record[key].append(value)
-                changed.notify_all()
+    def play(self, uri):
+        self.assertTrue(self.service.load_track(uri))
+        self.service.play()
+        self.deliver()
 
-        bus.on("ovos.common_play.media.state",
-               lambda msg: add("media", msg.data.get("state")))
-        bus.on("ovos.common_play.player.state",
-               lambda msg: add("player", msg.data.get("state")))
-        service = getattr(self.plugin, cls_name)({}, bus=bus)
-        service.set_track_start_callback(lambda name: add("tracks", name))
-        service._now_playing = "file:///tmp/track.wav"
-        return service, self.processes[-1], record, changed
 
-    def _wait(self, changed, predicate):
-        with changed:
-            return changed.wait_for(predicate, _TIMEOUT)
+class TestEvents(EngineCase):
 
-    def test_start_reports_track(self):
-        service, proc, record, changed = self._service("MplayerOCPAudioService")
-        proc.write_stdout("Starting playback...\n")
-        self.assertTrue(self._wait(changed, lambda: record["tracks"]))
-        self.assertEqual(record["tracks"], ["track"])
+    def test_start_reports_track_start_with_uri(self):
+        self.play(A)
+        self.assertEqual(self.record.events,
+                         [(PlaybackEvent.TRACK_START, {"uri": A})])
+
+    def test_start_line_comes_after_load_track_returns(self):
+        self.assertTrue(self.service.load_track(A))
+        self.service.play()
+        self.assertEqual(self.record.events, [])
+        self.deliver()
+        self.assertEqual(self.record.events,
+                         [(PlaybackEvent.TRACK_START, {"uri": A})])
 
     def test_natural_end_reports_end_of_media(self):
-        service, proc, record, changed = self._service("MplayerOCPAudioService")
-        proc.write_stdout("Starting playback...\n")
-        proc.write_stdout("\n")
-        self.assertTrue(self._wait(changed, lambda: record["player"]))
-        self.assertIn(MediaState.END_OF_MEDIA, record["media"])
-        self.assertIn(PlayerState.STOPPED, record["player"])
-
-    def test_end_reports_for_its_own_service_only(self):
-        audio, audio_proc, audio_rec, audio_changed = self._service("MplayerOCPAudioService")
-        video, video_proc, video_rec, video_changed = self._service("MplayerOCPVideoService")
-        audio_proc.write_stdout("Starting playback...\n")
-        audio_proc.write_stdout("\n")
-        self.assertTrue(self._wait(audio_changed, lambda: audio_rec["player"]))
-        self.assertEqual(audio_rec["tracks"], ["track", None])
-        self.assertIn(PlayerState.STOPPED, audio_rec["player"])
-        self.assertEqual(video_rec, {"media": [], "player": [], "tracks": []})
+        self.play(A)
+        self.fake.finish()
+        self.deliver()
+        self.assertEqual(self.record.events[1:],
+                         [(PlaybackEvent.END_OF_MEDIA, {"uri": A})])
 
     def test_two_tracks_in_order(self):
-        service, proc, record, changed = self._service("MplayerOCPAudioService")
-        proc.write_stdout("Starting playback...\n")
-        proc.write_stdout("\n")
-        self.assertTrue(self._wait(changed, lambda: len(record["tracks"]) == 2))
-        service._now_playing = "file:///tmp/track2.wav"
-        proc.write_stdout("Starting playback...\n")
-        proc.write_stdout("\n")
-        self.assertTrue(self._wait(changed, lambda: len(record["tracks"]) == 4))
-        self.assertEqual(record["tracks"], ["track", None, "track", None])
-        self.assertEqual(record["player"].count(PlayerState.STOPPED), 2)
+        self.play(A)
+        self.fake.finish()
+        self.deliver()
+        self.play(B)
+        self.fake.finish()
+        self.deliver()
+        self.assertEqual(self.record.events, [
+            (PlaybackEvent.TRACK_START, {"uri": A}),
+            (PlaybackEvent.END_OF_MEDIA, {"uri": A}),
+            (PlaybackEvent.TRACK_START, {"uri": B}),
+            (PlaybackEvent.END_OF_MEDIA, {"uri": B})])
 
-    def test_reader_thread_survives_a_start(self):
-        service, proc, record, changed = self._service("MplayerOCPAudioService")
-        proc.write_stdout("Starting playback...\n")
-        self.assertTrue(self._wait(changed, lambda: record["tracks"]))
-        readers = [t for t in threading.enumerate()
-                   if t.name == "MplayerStdoutEvents" and t.mpc is service.mpc]
-        self.assertEqual(len(readers), 1)
-        self.assertTrue(readers[0].is_alive())
-        proc.write_stdout("\n")
-        self.assertTrue(self._wait(changed, lambda: len(record["tracks"]) == 2))
-        self.assertEqual(record["tracks"], ["track", None])
+    def test_late_end_of_stopped_track_does_not_end_the_next(self):
+        """Issue 41: stop(), load_track(B), play(), the late blank line of
+        A, the start line of B, the blank line of B."""
+        self.play(A)
+        self.assertTrue(self.service.stop())
+        self.assertTrue(self.service.load_track(B))
+        self.service.play()
+        self.assertEqual(self.fake.held,
+                         ["\n", "Starting playback...\n"])
+        self.deliver()
+        self.fake.finish()
+        self.deliver()
+        self.assertEqual(self.record.events, [
+            (PlaybackEvent.TRACK_START, {"uri": A}),
+            (PlaybackEvent.TRACK_START, {"uri": B}),
+            (PlaybackEvent.END_OF_MEDIA, {"uri": B})])
+
+    @pytest.mark.xfail(strict=True, reason="OpenVoiceOS/ovos-media-plugin-mplayer#42: "
+                       "each blank stdout line after a start line ends the track")
+    def test_blank_line_in_a_track_reports_nothing(self):
+        self.play(A)
+        self.fake.stdout.write("\n")
+        self.assertTrue(self.fake.settle(_TIMEOUT))
+        self.assertEqual(self.record.events,
+                         [(PlaybackEvent.TRACK_START, {"uri": A})])
+
+    def test_each_service_reports_its_own_events(self):
+        other = ovos_plugin_mplayer.MplayerOCPVideoService({})
+        self.addCleanup(other.shutdown)
+        other_record = Recorder()
+        other.bind_event_reporter(other_record)
+        self.play(A)
+        self.fake.finish()
+        self.deliver()
+        self.assertEqual(len(self.record.events), 2)
+        self.assertEqual(other_record.events, [])
+
+    def test_shutdown_ends_the_process_without_error(self):
+        """Issue 34: shutdown() raised KeyError."""
+        service = ovos_plugin_mplayer.MplayerOCPAudioService({})
+        fake = self.processes[-1]
+        self.assertTrue(service.load_track(A))
+        service.shutdown()
+        self.assertEqual(fake.poll(), 0)
+        self.assertIn(("stop", ""), fake.commands)
+        self.assertEqual(fake.commands[-1], ("quit", ""))
+
+
+class TestPosition(EngineCase):
+
+    def test_position_and_length_in_milliseconds(self):
+        self.play(A)
+        self.fake.release()
+        self.assertEqual(self.service.get_track_position(), 12500)
+        self.assertEqual(self.service.get_track_length(), 200000)
+
+    def test_stream_length_is_minus_one(self):
+        self.play(A)
+        self.fake.release()
+        self.fake.length = 0.0
+        self.assertEqual(self.service.get_track_length(), -1)
+
+    def test_nothing_playing_is_none_and_mplayer_is_not_asked(self):
+        self.assertIsNone(self.service.get_track_position())
+        self.assertIsNone(self.service.get_track_length())
+        self.assertEqual([c for c, _ in self.fake.commands if c.startswith("get_")], [])
+
+    def test_no_answer_is_none(self):
+        """Issue 36: no answer raised queue.Empty."""
+        self.play(A)
+        self.fake.release()
+        self.fake.answers = False
+        self.assertIsNone(self.service.get_track_position())
+        self.assertIsNone(self.service.get_track_length())
+
+    def test_answer_after_the_end_is_none(self):
+        """mplayerlib answers None when the track ended during the question."""
+        self.play(A)
+        self.fake.release()
+        self.service.mpc.playing = False
+        self.assertIsNone(self.service.get_track_position())
+        self.assertIsNone(self.service.get_track_length())
+
+    def test_an_old_answer_does_not_shift_the_next(self):
+        """Issue 36: an answer that a question left in the queue was read
+        as the answer of the next question."""
+        self.play(A)
+        self.fake.release()
+        self.service.mpc._stdout_queue.put_nowait("ANS_TIME_POSITION=12.5\n")
+        self.assertEqual(self.service.get_track_length(), 200000)
+        with self.assertRaises(queue.Empty):
+            self.service.mpc._stdout_queue.get_nowait()
 
 
 if __name__ == "__main__":
