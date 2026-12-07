@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.5a2](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/tree/0.2.5a2) (2026-12-07)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/compare/0.2.5a1...0.2.5a2)
+
+**Merged pull requests:**
+
+- feat!: port to MediaBackend v2 [\#44](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/pull/44) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.2.5a1](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/tree/0.2.5a1) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/compare/0.2.4a1...0.2.5a1)
