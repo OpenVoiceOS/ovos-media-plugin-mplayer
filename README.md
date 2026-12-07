@@ -1,65 +1,26 @@
 # ovos-media-plugin-mplayer
 
-This plugin adds mplayer as an audio and video backend for [ovos-media](https://github.com/OpenVoiceOS/ovos-media).
+This plugin adds mplayer as an audio and video backend for [ovos-media](https://github.com/OpenVoiceOS/ovos-media), and as a backend for the legacy ovos-audio service.
 
 ## Install
 
-Run this command to install the plugin.
+```bash
+uv pip install --prerelease=allow ovos-media-plugin-mplayer
+```
 
-```
-pip install ovos-media-plugin-mplayer
-```
+The `mplayer` program must be on the machine. See [System requirements](docs/requirements.md).
 
 ## Configuration
 
-This plugin supports either audio or video playback, not both at the same time. If you enable both, the plugin loads but plays each stream twice.
-
-Add the plugin to the `media` section of your OVOS configuration. Set `mplayer` in `preferred_audio_services` or `preferred_video_services` to select it.
-
-```javascript
+```json
 {
- "media": {
-
-    // keys are the strings defined in "audio_players"
-    "preferred_audio_services": ["qt5", "mplayer", "vlc", "cli"],
-
-    // keys are the strings defined in "video_players"
-    "preferred_video_services": ["qt5", "mplayer", "vlc", "cli"],
-
-    // PlaybackType.AUDIO handlers
-    "audio_players": {
-        // mplayer player uses a slave mplayer instance to handle uris
-        "mplayer": {
-            // the plugin name
-            "module": "ovos-media-audio-plugin-mplayer",
-
-            // users may request specific handlers in the utterance
-            // using these aliases
-            "aliases": ["M Player"],
-
-            // deactivate a plugin by setting to false
-            "active": true
-        }
-    },
-
-    // PlaybackType.VIDEO handlers
-    "video_players": {
-        // mplayer player uses a slave mplayer instance to handle uris
-        "mplayer": {
-            // the plugin name
-            "module": "ovos-media-video-plugin-mplayer",
-
-            // users may request specific handlers in the utterance
-            // using these aliases
-            "aliases": ["M Player"],
-
-            // deactivate a plugin by setting to false
-            "active": true
-        }
-    }
+  "media": {
+    "preferred_audio_services": ["ovos-media-audio-plugin-mplayer"],
+    "preferred_video_services": ["ovos-media-video-plugin-mplayer"]
+  }
 }
 ```
 
-## Related projects
+## Documentation
 
-- [ovos-media](https://github.com/OpenVoiceOS/ovos-media) — the media service this plugin extends.
+The full documentation is in [docs/](docs/index.md).

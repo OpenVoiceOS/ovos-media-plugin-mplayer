@@ -10,31 +10,14 @@ that only looked at the video side, and CI reported it for months as
 These tests read the installed distribution's metadata, so they fail on a bad
 separator in ``pyproject.toml`` and cannot be satisfied by importing the class
 by hand.
-
-The mplayer control lib is not available in CI, so
-``ovos_plugin_mplayer.mplayerlib`` is mocked in ``sys.modules`` before the
-plugin is imported, matching test_backends.py.
 """
-import sys
-import types
 import unittest
 from importlib.metadata import distribution
-from unittest.mock import MagicMock
 
 from ovos_plugin_manager.templates.media import (
     AudioPlayerBackend,
     VideoPlayerBackend,
 )
-
-_mplayerlib = types.ModuleType("ovos_plugin_mplayer.mplayerlib")
-_mplayerlib.MplayerCtrl = MagicMock()
-sys.modules["ovos_plugin_mplayer.mplayerlib"] = _mplayerlib
-
-# the stub above must be in place before this import, so it is late on
-# purpose. CI pins ruff==0.15.22, whose default set enables E402.
-import ovos_plugin_mplayer  # noqa: E402
-
-ovos_plugin_mplayer.MplayerCtrl = MagicMock()
 
 DIST = "ovos-media-plugin-mplayer"
 
