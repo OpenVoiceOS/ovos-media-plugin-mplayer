@@ -80,6 +80,11 @@ class TestLegacyPlay(unittest.TestCase):
         self.service.seek_forward(5)
         self.assertEqual(self.fake.commands, [])
 
+    def test_set_track_position_sends_seconds(self):
+        self._play()
+        self.service.set_track_position(5000)
+        self.assertEqual(self.fake.commands[-1], ("set_property", "time_pos 5.0"))
+
     def test_a_playing_track_seeks(self):
         self._play()
         self.service.seek_forward(5)

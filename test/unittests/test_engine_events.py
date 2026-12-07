@@ -146,6 +146,45 @@ class TestEvents(EngineCase):
         self.assertEqual(len(self.record.events), 2)
         self.assertEqual(other_record.events, [])
 
+    def test_shutdown_two_times(self):
+        self.play(A)
+        self.service.shutdown()
+        self.service.shutdown()
+        reader = [t for t in threading.enumerate()
+                  if t.name == "MplayerStdoutEvents" and t.mpc is self.service.mpc]
+        for thread in reader:
+            thread.join(_TIMEOUT)
+        self.assertFalse(any(t.is_alive() for t in reader))
+        self.assertEqual(self.fake.poll(), 0)
+
+    def test_late_start_line_after_load_ends_the_next_track(self):
+        """Documented limit ISSUE-late-start-line-after-load: the start line
+        of A arrives after load_track(B). It names B, the blank line of A
+        ends B, and the real start and end of B report nothing."""
+        self.assertTrue(self.service.load_track(A))
+        self.assertTrue(self.service.load_track(B))
+        self.assertEqual(self.fake.held,
+                         ["Starting playback...\n", "\n", "Starting playback...\n"])
+        self.deliver()
+        self.fake.finish()
+        self.deliver()
+        self.assertEqual(self.record.events, [
+            (PlaybackEvent.TRACK_START, {"uri": B}),
+            (PlaybackEvent.END_OF_MEDIA, {"uri": B})])
+
+    def test_no_blank_line_on_replace_loses_the_next_track(self):
+        """Documented limit ISSUE-no-blank-line-on-replace: with no blank
+        line when loadfile replaces A, the reader ignores the start line of
+        B, and the end of B reports nothing."""
+        self.fake.blank_on_replace = False
+        self.play(A)
+        self.assertTrue(self.service.load_track(B))
+        self.deliver()
+        self.fake.finish()
+        self.deliver()
+        self.assertEqual(self.record.events,
+                         [(PlaybackEvent.TRACK_START, {"uri": A})])
+
     def test_shutdown_ends_the_process_without_error(self):
         """Issue 34: shutdown() raised KeyError."""
         service = ovos_plugin_mplayer.MplayerOCPAudioService({})
@@ -183,6 +222,11 @@ class TestPosition(EngineCase):
         self.fake.answers = False
         self.assertIsNone(self.service.get_track_position())
         self.assertIsNone(self.service.get_track_length())
+
+    def test_seek_sends_seconds(self):
+        self.play(A)
+        self.service.set_track_position(5000)
+        self.assertEqual(self.fake.commands[-1], ("set_property", "time_pos 5.0"))
 
     def test_answer_after_the_end_is_none(self):
         """mplayerlib answers None when the track ended during the question."""

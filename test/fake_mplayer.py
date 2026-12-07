@@ -69,6 +69,7 @@ class FakeMplayer:
     position = 12.5
     length = 200.0
     answers = True
+    blank_on_replace = True
 
     def __init__(self, *args, **kwargs):
         self.args = args
@@ -92,7 +93,7 @@ class FakeMplayer:
         with self._lock:
             self.commands.append((name, args.strip()))
             if name == "loadfile":
-                if self.playing:
+                if self.playing and self.blank_on_replace:
                     self._out("\n")
                 self.playing = True
                 self._out("Starting playback...\n")

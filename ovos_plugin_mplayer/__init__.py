@@ -166,6 +166,8 @@ class MplayerBaseService(MediaBackend):
             self.mpc.set_property("volume", self.normal_volume)
 
     def shutdown(self):
+        if self._shut_down:
+            return
         super().shutdown()
         self.mpc.destroy()
 

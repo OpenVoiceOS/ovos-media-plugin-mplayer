@@ -22,9 +22,7 @@ class MplayerConformanceDriver:
     CHECK_STOP_WHILE_PAUSED = True
     CHECK_RESUME_NO_TRACK_START = True
     CHECK_REPLAY = True
-    # REQUIRE_STOPPED stays False: the harness waits for STOPPED inside its
-    # stop step, before settle() releases the output of the fake.
-    # test_stop_reports_stopped_with_its_uri checks STOPPED.
+    REQUIRE_STOPPED = True
     # SUPPORTS_LATE_EVENT stays False: a late end of a replaced track
     # reports nothing, see test_late_end_of_replaced_track_reports_nothing.
     # REQUIRE_PAUSED stays False: the plugin reports no PAUSED or RESUMED.
@@ -63,6 +61,12 @@ class MplayerConformanceDriver:
         self.settle()
         self.wait_event(PlaybackEvent.TRACK_START, mark)
         return mark
+
+    def wait_event(self, event, mark):
+        # the fake holds the STOPPED line until settle()
+        if event is PlaybackEvent.STOPPED:
+            self.settle()
+        return super().wait_event(event, mark)
 
     def finish_track(self):
         self.fake.finish()
