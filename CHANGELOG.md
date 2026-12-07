@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.5a1](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/tree/0.2.5a1) (2026-12-07)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/compare/0.2.4a1...0.2.5a1)
+
+**Merged pull requests:**
+
+- fix: register the plugin handlers on the engine emitter [\#39](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/pull/39) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.2.4a1](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/tree/0.2.4a1) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/compare/0.2.3a1...0.2.4a1)
