@@ -109,9 +109,17 @@ class MplayerBaseService(MediaBackend):
     def get_track_length(self):
         """
         getting the duration of the audio in milliseconds
+
+        None when nothing is playing, including when playback stops between
+        the check and the engine call. A live stream keeps the 0.0 that
+        mplayer answers for it.
         """
-        if self.mpc.playing:
-            return self.mpc.get_time_length() * 1000  # seconds to milliseconds
+        if not self.mpc.playing:
+            return None
+        length = self.mpc.get_time_length()
+        if length is None:
+            return None
+        return length * 1000  # seconds to milliseconds
 
     def get_track_position(self):
         """
@@ -124,11 +132,12 @@ class MplayerBaseService(MediaBackend):
         get_track_position defines for nothing playing, rather than raising
         on the multiplication below.
         """
-        if self.mpc.playing:
-            position = self.mpc.get_time_pos()
-            if position is None:
-                return None
-            return position * 1000  # seconds to milliseconds
+        if not self.mpc.playing:
+            return None
+        position = self.mpc.get_time_pos()
+        if position is None:
+            return None
+        return position * 1000  # seconds to milliseconds
 
     def set_track_position(self, milliseconds):
         """
