@@ -119,7 +119,6 @@ class MplayerStderrEvents(threading.Thread):
 
 class MplayerCtrl:
     ''' handles the mplayer process, using the subprocess-module'''
-    ee = EventEmitter()
     # -slave http://www.mplayerhq.hu/DOCS/tech/slave.txt
     if sys.version_info[:2] < (2, 6):
         float_ = lambda x: sys.maxint if x == 'inf' else -sys.maxint
@@ -768,6 +767,7 @@ class MplayerCtrl:
         self._stderr = None
         self._stdin = None
 
+        self.ee = EventEmitter()
         self.ee.on("mplayer_media_started", self.on_media_started)
         self.ee.on("mplayer_media_finished", self.on_media_finished)
         self.ee.on("mplayer_process_started", self.on_process_started)
