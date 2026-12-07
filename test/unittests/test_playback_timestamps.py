@@ -1,18 +1,12 @@
 """The playback timestamp contract for the mplayer backends.
 
-``MediaBackend`` gives the two timestamp methods three answers, and a stopped
-player and a live stream are not the same answer:
+A stopped player answers None for both timestamps, and a live stream answers
+an elapsed position and a length of 0.0, which is what mplayer reports for it.
 
-    None    nothing is playing, so there is no track to be anywhere in
-    -1      something is playing but it has no finite duration
-    a value milliseconds
-
-So ``None`` from ``get_track_position`` is correct when playback is stopped.
+``None`` from ``get_track_position`` is correct when playback is stopped.
 Both consumers of a relative seek skip it on ``None``: the v1
 ``AudioBackend.seek_forward``/``seek_backward`` return early, and the media
-daemon's seek handler does not offset. ``-1`` belongs to the length of a live
-stream, which mplayer answers as a falsy number of seconds; passing that
-through would claim a track of zero duration instead.
+daemon's seek handler does not offset.
 
 The mplayer control lib is not available in CI, so
 ``ovos_plugin_mplayer.mplayerlib`` is mocked in ``sys.modules`` before the
@@ -58,7 +52,7 @@ def _backend(playing, length=LENGTH_SECONDS, pos=POSITION_SECONDS,
 
 
 class TestNothingPlaying(unittest.TestCase):
-    """Stopped is None, and it is not either of the other two answers."""
+    """Stopped is None, not a number."""
 
     def test_position_is_none(self):
         self.assertIsNone(_backend(playing=False).get_track_position())
@@ -66,14 +60,8 @@ class TestNothingPlaying(unittest.TestCase):
     def test_length_is_none(self):
         self.assertIsNone(_backend(playing=False).get_track_length())
 
-    def test_neither_is_minus_one(self):
-        """-1 would claim a live stream, which a stopped player is not."""
-        svc = _backend(playing=False)
-        self.assertNotEqual(svc.get_track_position(), -1)
-        self.assertNotEqual(svc.get_track_length(), -1)
-
     def test_neither_is_zero(self):
-        """0 is a legitimate position and a legitimate length is never 0."""
+        """0 would claim a position or a length, and a stopped player has none."""
         svc = _backend(playing=False)
         self.assertNotEqual(svc.get_track_position(), 0)
         self.assertNotEqual(svc.get_track_length(), 0)
@@ -90,24 +78,19 @@ class TestNothingPlaying(unittest.TestCase):
 class TestLiveStream(unittest.TestCase):
     """A stream has an elapsed position but no length."""
 
-    def test_length_is_minus_one(self):
+    def test_length_is_the_zero_that_mplayer_answers(self):
         self.assertEqual(_backend(playing=True, length=0.0).get_track_length(),
-                         -1)
-
-    def test_length_is_not_zero(self):
-        """0 would be a track of zero duration, a different claim."""
-        self.assertNotEqual(
-            _backend(playing=True, length=0.0).get_track_length(), 0)
+                         0.0)
 
     def test_position_is_the_elapsed_time(self):
         svc = _backend(playing=True, length=0.0, pos=7.0)
         self.assertEqual(svc.get_track_position(), 7000)
 
-    def test_an_unparsed_length_is_still_minus_one(self):
-        """The engine yields None when its answer does not parse, and
-        multiplying that by 1000 would raise instead."""
-        self.assertEqual(_backend(playing=True, length=None).get_track_length(),
-                         -1)
+    def test_length_is_none_when_playback_stops_mid_call(self):
+        """The engine answers None when playback stops between the check of
+        ``playing`` and its own check, and multiplying that would raise."""
+        self.assertIsNone(
+            _backend(playing=True, length=None).get_track_length())
 
 
 class TestATrack(unittest.TestCase):
@@ -135,9 +118,9 @@ class TestLegacyAudioAdapter(unittest.TestCase):
     def test_position_is_none_when_stopped(self):
         self.assertIsNone(self._legacy(playing=False).get_track_position())
 
-    def test_length_is_minus_one_for_a_stream(self):
+    def test_length_is_zero_for_a_stream(self):
         self.assertEqual(
-            self._legacy(playing=True, length=0.0).get_track_length(), -1)
+            self._legacy(playing=True, length=0.0).get_track_length(), 0.0)
 
     def test_position_in_milliseconds(self):
         self.assertEqual(self._legacy(playing=True).get_track_position(),

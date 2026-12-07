@@ -110,16 +110,15 @@ class MplayerBaseService(MediaBackend):
         """
         getting the duration of the audio in milliseconds
 
-        None when nothing is playing, and -1 for a live stream, which has no
-        length to report. mplayer answers a falsy length for a stream, and
-        passing that through would be a different claim: a track of zero
-        duration.
+        None when nothing is playing, including when playback stops between
+        the check and the engine call. A live stream keeps the 0.0 that
+        mplayer answers for it.
         """
         if not self.mpc.playing:
             return None
         length = self.mpc.get_time_length()
-        if not length:
-            return -1  # a live stream has no length
+        if length is None:
+            return None
         return length * 1000  # seconds to milliseconds
 
     def get_track_position(self):
