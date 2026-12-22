@@ -7,8 +7,6 @@ import threading
 import unittest
 from unittest.mock import patch
 
-import pytest
-
 from ovos_plugin_manager.templates.media import PlaybackEvent
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
@@ -126,8 +124,6 @@ class TestEvents(EngineCase):
             (PlaybackEvent.TRACK_START, {"uri": B}),
             (PlaybackEvent.END_OF_MEDIA, {"uri": B})])
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError,
-                       reason="ovos-media-plugin-mplayer#42")
     def test_blank_line_in_a_track_reports_nothing(self):
         self.play(A)
         self.fake.stdout.write("\n")
@@ -157,8 +153,6 @@ class TestEvents(EngineCase):
         self.assertFalse(any(t.is_alive() for t in reader))
         self.assertEqual(self.fake.poll(), 0)
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError,
-                       reason="ovos-media-plugin-mplayer#45")
     def test_late_start_line_of_a_replaced_track_reports_nothing(self):
         """The start and the end of A arrive after load_track(B)."""
         self.assertTrue(self.service.load_track(A))
@@ -172,8 +166,6 @@ class TestEvents(EngineCase):
         self.assertEqual(self.record.events[1:],
                          [(PlaybackEvent.END_OF_MEDIA, {"uri": B})])
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError,
-                       reason="ovos-media-plugin-mplayer#46")
     def test_replaced_track_with_no_blank_line(self):
         """The events do not depend on the blank lines between two files."""
         self.fake.blank_on_replace = False
@@ -186,8 +178,6 @@ class TestEvents(EngineCase):
             (PlaybackEvent.TRACK_START, {"uri": B}),
             (PlaybackEvent.END_OF_MEDIA, {"uri": B})])
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError,
-                       reason="ovos-media-plugin-mplayer#40")
     def test_file_that_does_not_open_reports_error(self):
         self.play(A)
         self.fake.opens = False
@@ -197,8 +187,6 @@ class TestEvents(EngineCase):
             (PlaybackEvent.ERROR, {"uri": B, "error": f"mplayer cannot play {B}"})])
         self.assertFalse(self.service.stop())
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError,
-                       reason="ovos-media-plugin-mplayer#40")
     def test_stop_while_a_file_opens_reports_stopped(self):
         """mplayer ends a slow open on the stop command."""
         self.fake.opens = False

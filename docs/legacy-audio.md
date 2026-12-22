@@ -47,7 +47,8 @@ This page tells you how to use the plugin with the legacy `ovos-audio` service i
 | What happens | Call |
 | :--- | :--- |
 | mplayer writes a start line | `_track_start_callback("track")` |
-| mplayer writes a blank line after a start line | `_track_start_callback(None)`, then `ocp_stop()` |
+| mplayer writes an `EOF code` line after a start line | `_track_start_callback(None)`, then `ocp_stop()` |
+| mplayer cannot open the file | nothing |
 
 `get_track_length()` answers `0` for a stream, and `None` when nothing plays.
 

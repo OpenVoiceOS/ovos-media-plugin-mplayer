@@ -1,7 +1,10 @@
 """The events for the stdout of a real mplayer, replayed from ``test/data``.
 
 The recordings come from MPlayer 1.5 (Debian 12), with the message level of
-``mplayerlib`` and ``-ao null``. ``radio.log`` is an MP3 stream with ICY titles.
+``mplayerlib`` and ``-ao null``. ``radio.log`` is an MP3 stream with ICY
+titles, ``damaged.log`` a file with noise in the middle, for which mplayer
+opens the audio output again, and ``video_no_sound_card.log`` a video that
+plays with ``-ao alsa`` on a machine with no sound card.
 """
 import os
 from unittest.mock import patch
@@ -10,7 +13,8 @@ import pytest
 from ovos_plugin_manager.templates.media import PlaybackEvent
 
 from fake_mplayer import FakeUrlopen, ReplayMplayer
-from ovos_plugin_mplayer import MplayerOCPAudioService, mplayerlib
+from ovos_plugin_mplayer import (
+    MplayerOCPAudioService, MplayerOCPVideoService, mplayerlib)
 from ovos_plugin_mplayer.audio import MplayerAudioService
 
 DATA = os.path.join(os.path.dirname(__file__), "data")
@@ -77,8 +81,6 @@ def test_replace(replay):
     assert events == [(START, A), (START, B), (END, B)]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="ovos-media-plugin-mplayer#40")
 def test_missing_file_and_noise(replay):
     service, fake = replay("not_opened")
     events = record(service)
@@ -88,8 +90,6 @@ def test_missing_file_and_noise(replay):
         events.clear()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="ovos-media-plugin-mplayer#42")
 def test_radio_title_does_not_end_the_track(replay):
     service, fake = replay("radio")
     events = record(service)
@@ -100,8 +100,6 @@ def test_radio_title_does_not_end_the_track(replay):
     assert events == [(START, RADIO), (STOPPED, RADIO)]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="ovos-media-plugin-mplayer#42")
 def test_radio_title_does_not_end_the_track_of_the_legacy_service(replay):
     service, fake = replay("radio", MplayerAudioService)
     calls = []
@@ -110,3 +108,23 @@ def test_radio_title_does_not_end_the_track_of_the_legacy_service(replay):
     service.play()
     assert fake.step()
     assert calls == ["track"]
+
+
+def test_audio_output_that_opens_again_does_not_end_the_track(replay):
+    service, fake = replay("damaged")
+    events = record(service)
+    assert service.load_track("file:///m/damaged.mp3")
+    lines = fake.steps[0].splitlines(keepends=True)
+    end = next(i for i, line in enumerate(lines) if line.startswith("EOF"))
+    fake.steps[0] = "".join(lines[:end])
+    assert fake.step()
+    assert events == [(START, "file:///m/damaged.mp3")]
+
+
+def test_video_plays_with_no_sound_card(replay):
+    """The audio output closes between the open and the start."""
+    service, fake = replay("video_no_sound_card", MplayerOCPVideoService)
+    events = record(service)
+    uri = "file:///m/video.avi"
+    load(service, fake, uri)
+    assert events == [(START, uri), (END, uri)]

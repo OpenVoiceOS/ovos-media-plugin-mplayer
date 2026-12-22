@@ -1,5 +1,6 @@
 import queue
 import threading
+from collections import deque
 from typing import Optional
 
 from ovos_plugin_manager.templates.media import (
@@ -31,10 +32,10 @@ def ask_seconds(mpc: MplayerCtrl, query) -> Optional[float]:
 class MplayerBaseService(MediaBackend):
     """mplayer engine for the ovos-media v2 backends.
 
-    mplayer names no track in its output. A start line belongs to the last
-    ``loadfile`` command, and the end that follows it belongs to the same
-    command. An end of a track that a later ``loadfile`` replaced reports
-    nothing.
+    mplayer opens the files in the order of the ``loadfile`` commands, and
+    writes a line for each file that it opens. The start, the end or the
+    failure that follows belongs to that file. A track that a later
+    ``loadfile`` replaced reports nothing more.
     """
 
     can_seek = True
@@ -50,22 +51,50 @@ class MplayerBaseService(MediaBackend):
         self._loads = 0
         # (load number, uri) of the last loadfile, until its end
         self._sent = None
+        # the loads that mplayer did not open yet, and the one that it opened
+        self._waiting = deque()
+        self._opened = None
+        # the last load that stop() ended
+        self._stopped = None
         # (load number, uri) of the track whose start line came, until its end
         self._playing = None
         self._lock = threading.Lock()
         self.mpc = MplayerCtrl(mplayer_args=[] if video else ["-novideo"])
+        self.mpc.ee.on("mplayer_media_opening", self.handle_media_opening)
+        self.mpc.ee.on("mplayer_media_failed", self.handle_media_failed)
         self.mpc.ee.on("mplayer_media_started", self.handle_media_started)
         self.mpc.ee.on("mplayer_media_finished", self.handle_media_finished)
 
     # mplayer events, on the stdout reader thread
+    def handle_media_opening(self, evt):
+        with self._lock:
+            self._opened = self._waiting.popleft() if self._waiting else None
+
+    def handle_media_failed(self, evt):
+        with self._lock:
+            failed, self._opened = self._opened, None
+            current = failed is not None and failed == self._sent
+            if current:
+                self._sent = None
+        if not current:
+            LOG.debug(f"mplayer cannot play a replaced track {failed}, not reported")
+        elif failed == self._stopped:  # the stop ended the open
+            self.report_track_end(uri=failed[1])
+        else:
+            self.report_track_end(uri=failed[1],
+                                  error=f"mplayer cannot play {failed[1]}")
+
     def handle_media_started(self, evt):
         with self._lock:
-            self._playing = self._sent
-            self._paused = False
-        if self._playing is None:
-            LOG.debug("mplayer start with no loadfile, not reported")
+            started = self._opened
+            current = started is not None and started == self._sent
+            if current:
+                self._playing = started
+                self._paused = False
+        if not current:
+            LOG.debug(f"mplayer start of a replaced track {started}, not reported")
             return
-        self.report(PlaybackEvent.TRACK_START, uri=self._playing[1])
+        self.report(PlaybackEvent.TRACK_START, uri=started[1])
 
     def handle_media_finished(self, evt):
         with self._lock:
@@ -88,13 +117,15 @@ class MplayerBaseService(MediaBackend):
         with self._lock:
             before = self._sent
             self._loads += 1
-            self._sent = (self._loads, uri)
+            load = self._sent = (self._loads, uri)
+            self._waiting.append(load)
         try:
             self.mpc.loadfile(uri)
         except Exception:
             LOG.exception(f"mplayer failed to load {uri}")
             with self._lock:
-                if self._sent == (self._loads, uri):
+                self._waiting.remove(load)
+                if self._sent == load:
                     self._sent = before
             return False
         self.mpc.set_property("volume", self.normal_volume)
@@ -118,6 +149,7 @@ class MplayerBaseService(MediaBackend):
     def _stop(self) -> bool:
         if self._sent is None:
             return False
+        self._stopped = self._sent
         try:
             self.mpc.stop()
         except NoMplayerRunning:

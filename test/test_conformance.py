@@ -14,7 +14,8 @@ from fake_mplayer import FakeMplayer, FakeUrlopen
 
 class MplayerConformanceDriver:
     SUPPORTS_FAILED_START = True
-    # mplayer has no error signal that the plugin reads (issue 40)
+    # mplayer writes no error for a track that started: it ends the track.
+    # A file that does not open is in test_engine_events.py.
     SUPPORTS_TRACK_ERROR = False
     CHECK_FAILED_START_ORDER = True
     CHECK_FAILED_START_WHILE_PLAYING = True
