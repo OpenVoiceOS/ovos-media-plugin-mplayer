@@ -2,13 +2,18 @@
 
 ``FakeMplayer`` replaces ``subprocess.Popen``. It reads the slave commands
 that ``MplayerCtrl`` writes and writes the lines that the reader threads of
-``mplayerlib`` parse. No real mplayer was recorded. The model is the one that
-``mplayerlib`` expects:
+``mplayerlib`` parse. The lines are those of a real mplayer at the message
+level of ``mplayerlib``, see ``test/data``:
 
-- ``loadfile``: a blank line when a file plays, then ``Starting playback...``.
-- ``stop``: a blank line when a file plays.
+- ``loadfile``: the end of the file that plays, a blank line, ``Playing``
+  with the name of the file, then ``Starting playback...``.
+- the end of a file: ``EOF code``, two blank lines, ``*** uninit``. The code
+  is 1 for a natural end, 2 for ``loadfile`` and 4 for ``stop``.
+- a file that does not open: the same with no start and no ``EOF code``.
 - ``get_time_pos`` and ``get_time_length``: ``ANS_TIME_POSITION`` and
   ``ANS_LENGTH`` lines.
+
+``ReplayMplayer`` writes a recording of ``test/data``.
 
 Each line goes to a pipe object. The reader thread of ``mplayerlib`` reads it
 after the command returns, so no event comes inside a verb.
@@ -70,6 +75,7 @@ class FakeMplayer:
     length = 200.0
     answers = True
     blank_on_replace = True
+    opens = True  # False: the next files do not open
 
     def __init__(self, *args, **kwargs):
         self.args = args
@@ -89,17 +95,33 @@ class FakeMplayer:
         else:
             self.stdout.write(line)
 
+    def _end(self, eof_code, blank=True):
+        self.playing = False
+        self._out(f"EOF code: {eof_code}  \n")
+        self._close(blank)
+
+    def _close(self, blank=True):
+        if blank:
+            self._out("\n")
+            self._out("\n")
+        self._out("*** uninit(0x1642)\n")
+
     def command(self, name, args=""):
         with self._lock:
             self.commands.append((name, args.strip()))
             if name == "loadfile":
-                if self.playing and self.blank_on_replace:
+                if self.playing:
+                    self._end(2, self.blank_on_replace)
+                if self.blank_on_replace:
                     self._out("\n")
-                self.playing = True
-                self._out("Starting playback...\n")
+                self._out(f"Playing {args.strip()}.\n")
+                if self.opens:
+                    self.playing = True
+                    self._out("Starting playback...\n")
+                else:
+                    self._close()
             elif name == "stop" and self.playing:
-                self.playing = False
-                self._out("\n")
+                self._end(4)
             elif name == "get_time_pos" and self.answers:
                 self._out(f"ANS_TIME_POSITION={self.position}\n")
             elif name == "get_time_length" and self.answers:
@@ -109,8 +131,7 @@ class FakeMplayer:
         """The file plays to its end."""
         with self._lock:
             if self.playing:
-                self.playing = False
-                self._out("\n")
+                self._end(1)
 
     def hold(self):
         with self._lock:
@@ -135,6 +156,28 @@ class FakeMplayer:
         self.stderr.close()
 
     kill = terminate
+
+
+class ReplayMplayer(FakeMplayer):
+    """Writes the stdout of a recording. A ``>>> `` line of the recording is
+    a command that the test sends before ``step()`` writes what follows."""
+
+    def __init__(self, path, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        with open(path) as f:
+            head, *self.steps = f.read().split(">>> ")
+        assert not head, "a recording starts with a command"
+
+    def command(self, name, args=""):
+        self.commands.append((name, args.strip()))
+
+    def step(self):
+        command, *lines = self.steps.pop(0).splitlines(keepends=True)
+        name, _, args = command.strip().partition(" ")
+        assert (name, args) in self.commands, f"{command!r} was not sent"
+        for line in lines:
+            self.stdout.write(line)
+        return self.settle()
 
 
 class FakeResponse:

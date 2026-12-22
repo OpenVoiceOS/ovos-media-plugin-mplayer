@@ -116,8 +116,8 @@ class TestEvents(EngineCase):
         self.assertTrue(self.service.stop())
         self.assertTrue(self.service.load_track(B))
         self.service.play()
-        self.assertEqual(self.fake.held,
-                         ["\n", "Starting playback...\n"])
+        self.assertEqual(self.fake.held[0], "EOF code: 4  \n")
+        self.assertEqual(self.fake.held[-1], "Starting playback...\n")
         self.deliver()
         self.fake.finish()
         self.deliver()
@@ -126,8 +126,8 @@ class TestEvents(EngineCase):
             (PlaybackEvent.TRACK_START, {"uri": B}),
             (PlaybackEvent.END_OF_MEDIA, {"uri": B})])
 
-    @pytest.mark.xfail(strict=True, reason="OpenVoiceOS/ovos-media-plugin-mplayer#42: "
-                       "each blank stdout line after a start line ends the track")
+    @pytest.mark.xfail(strict=True, raises=AssertionError,
+                       reason="ovos-media-plugin-mplayer#42")
     def test_blank_line_in_a_track_reports_nothing(self):
         self.play(A)
         self.fake.stdout.write("\n")
@@ -157,33 +157,62 @@ class TestEvents(EngineCase):
         self.assertFalse(any(t.is_alive() for t in reader))
         self.assertEqual(self.fake.poll(), 0)
 
-    def test_late_start_line_after_load_ends_the_next_track(self):
-        """Documented limit OpenVoiceOS/ovos-media-plugin-mplayer#45: the start line
-        of A arrives after load_track(B). It names B, the blank line of A
-        ends B, and the real start and end of B report nothing."""
+    @pytest.mark.xfail(strict=True, raises=AssertionError,
+                       reason="ovos-media-plugin-mplayer#45")
+    def test_late_start_line_of_a_replaced_track_reports_nothing(self):
+        """The start and the end of A arrive after load_track(B)."""
         self.assertTrue(self.service.load_track(A))
         self.assertTrue(self.service.load_track(B))
-        self.assertEqual(self.fake.held,
-                         ["Starting playback...\n", "\n", "Starting playback...\n"])
+        self.assertEqual(self.fake.held.count("Starting playback...\n"), 2)
         self.deliver()
+        self.assertEqual(self.record.events,
+                         [(PlaybackEvent.TRACK_START, {"uri": B})])
+        self.fake.finish()
+        self.deliver()
+        self.assertEqual(self.record.events[1:],
+                         [(PlaybackEvent.END_OF_MEDIA, {"uri": B})])
+
+    @pytest.mark.xfail(strict=True, raises=AssertionError,
+                       reason="ovos-media-plugin-mplayer#46")
+    def test_replaced_track_with_no_blank_line(self):
+        """The events do not depend on the blank lines between two files."""
+        self.fake.blank_on_replace = False
+        self.play(A)
+        self.play(B)
         self.fake.finish()
         self.deliver()
         self.assertEqual(self.record.events, [
+            (PlaybackEvent.TRACK_START, {"uri": A}),
             (PlaybackEvent.TRACK_START, {"uri": B}),
             (PlaybackEvent.END_OF_MEDIA, {"uri": B})])
 
-    def test_no_blank_line_on_replace_loses_the_next_track(self):
-        """Documented limit OpenVoiceOS/ovos-media-plugin-mplayer#46: with no blank
-        line when loadfile replaces A, the reader ignores the start line of
-        B, and the end of B reports nothing."""
-        self.fake.blank_on_replace = False
+    @pytest.mark.xfail(strict=True, raises=AssertionError,
+                       reason="ovos-media-plugin-mplayer#40")
+    def test_file_that_does_not_open_reports_error(self):
         self.play(A)
-        self.assertTrue(self.service.load_track(B))
-        self.deliver()
-        self.fake.finish()
+        self.fake.opens = False
+        self.play(B)
+        self.assertEqual(self.record.events, [
+            (PlaybackEvent.TRACK_START, {"uri": A}),
+            (PlaybackEvent.ERROR, {"uri": B, "error": f"mplayer cannot play {B}"})])
+        self.assertFalse(self.service.stop())
+
+    @pytest.mark.xfail(strict=True, raises=AssertionError,
+                       reason="ovos-media-plugin-mplayer#40")
+    def test_stop_while_a_file_opens_reports_stopped(self):
+        """mplayer ends a slow open on the stop command."""
+        self.fake.opens = False
+        self.assertTrue(self.service.load_track(A))
+        self.assertTrue(self.service.stop())
         self.deliver()
         self.assertEqual(self.record.events,
-                         [(PlaybackEvent.TRACK_START, {"uri": A})])
+                         [(PlaybackEvent.STOPPED, {"uri": A})])
+
+    def test_stderr_line_reports_nothing(self):
+        self.play(A)
+        self.fake.stderr.write("Audio output truncated at end.\n")
+        self.assertTrue(self.fake.stderr.drained(_TIMEOUT))
+        self.assertEqual(len(self.record.events), 1)
 
     def test_shutdown_ends_the_process_without_error(self):
         """Issue 34: shutdown() raised KeyError."""

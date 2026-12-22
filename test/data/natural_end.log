@@ -1,0 +1,23 @@
+>>> loadfile file:///m/a.wav
+get_path('a.wav.conf') -> '/root/.mplayer/a.wav.conf'
+
+Playing file:///m/a.wav.
+get_path('sub/') -> '/root/.mplayer/sub/'
+libavformat version 59.27.100 (external)
+Audio only file format detected.
+get_path('sub/') -> '/root/.mplayer/sub/'
+==========================================================================
+Opening audio decoder: [pcm] Uncompressed PCM audio decoder
+AUDIO: 44100 Hz, 1 ch, s16le, 705.6 kbit/100.00% (ratio: 88200->88200)
+Selected audio codec: [pcm] afm: pcm (Uncompressed PCM)
+==========================================================================
+AO: [null] 44100Hz 1ch s16le (2 bytes per sample)
+AO: Description: Null audio output
+AO: Author: Tobias Diedrich <ranma+mplayer@tdiedrich.de>
+Video: no video
+Freeing 0 unused video chunks.
+Starting playback...
+EOF code: 1  
+
+
+*** uninit(0x1642)
