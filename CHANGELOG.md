@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.6a1](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/tree/0.2.6a1) (2026-12-23)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/compare/0.2.5a2...0.2.6a1)
+
+**Merged pull requests:**
+
+- fix: read the start, the end and the failure of a track from lines that mark them [\#48](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/pull/48) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.2.5a2](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/tree/0.2.5a2) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/compare/0.2.5a1...0.2.5a2)
