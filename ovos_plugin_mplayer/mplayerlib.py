@@ -49,10 +49,18 @@ class MplayerStdoutEvents(threading.Thread):
 
     Some Events are posted
 
-    * EVT_STDOUT
-    * EVT_MEDIA_STARTED
-    * EVT_MEDIA_FINISHED
-    * EVT_PROCESS_STOPPED
+    * mplayer_process_started
+    * mplayer_media_opening: "data" is the name of the file. mplayer opens
+      the files in the order of the loadfile commands.
+    * mplayer_media_started
+    * mplayer_media_finished: "data" is the EOF code: 1 at the end of the
+      file, 2 for a loadfile that replaced it, 4 for a stop
+    * mplayer_media_failed: the file ended with no start
+    * mplayer_stdout
+    * mplayer_process_stopped
+
+    A blank line means nothing by itself: mplayer writes one before each ICY
+    title of a radio stream.
     '''
 
     def __init__(self, mpc, stdout, queue):
@@ -64,7 +72,8 @@ class MplayerStdoutEvents(threading.Thread):
 
     def run(self):
         self.mpc.ee.emit("mplayer_process_started", {})
-        media = False
+        opening = playing = False
+        blank_lines = 0
         while True:
             line = self.stdout.readline()
             if self.mpc.debug:
@@ -72,25 +81,29 @@ class MplayerStdoutEvents(threading.Thread):
             if not line:
                 self.mpc.ee.emit("mplayer_process_stopped", {})
                 break
-            elif line == '\n':  # universal_newlines = True (subprocess)!
-                if media:
-                    self.mpc.ee.emit("mplayer_media_finished", {})
-                    media = False
-                    continue
-            elif 'icy info' in line.lower():
-                if not media:
-                    self.mpc.ee.emit("mplayer_media_started", {"data": line.rstrip()})
-                    media = True
-                    continue
+            if line == '\n':  # universal_newlines = True (subprocess)!
+                blank_lines += 1
+                continue
+            if line.startswith('Playing '):
+                opening, playing = True, False
+                self.mpc.ee.emit("mplayer_media_opening",
+                                 {"data": line.rstrip()[len('Playing '):-1]})
             elif line.lower() == 'starting playback...\n':
-                if not media:
-                    self.mpc.ee.emit("mplayer_media_started", {})
-                    media = True
-                    continue
+                opening, playing = False, True
+                self.mpc.ee.emit("mplayer_media_started", {})
+            elif line.startswith('EOF code: ') and playing:
+                playing = False
+                self.mpc.ee.emit("mplayer_media_finished",
+                                 {"data": int(line[len('EOF code: '):])})
+            elif line.startswith('*** uninit(') and opening and blank_lines > 1:
+                # with one blank line, only the audio or video output closed
+                opening = False
+                self.mpc.ee.emit("mplayer_media_failed", {})
             else:
                 if line.upper().startswith('ANS_') and '=' in line:
                     self.queue.put_nowait(line)
                 self.mpc.ee.emit("mplayer_stdout", {"data": line.rstrip()})
+            blank_lines = 0
 
 
 class MplayerStderrEvents(threading.Thread):
@@ -127,6 +140,9 @@ class MplayerCtrl:
 
     VO_DRIVER = 'xmega,xv,'
     AO_DRIVER = 'alsa,'
+    # adds the lines "EOF code" (global=6) and "*** uninit" (cplayer=7),
+    # which MplayerStdoutEvents reads
+    MSGLEVEL = 'all=4:global=6:cplayer=7'
     STARTUPINFO = None
     # A dictionary with all available properties
     # mplayer_prop : information
@@ -779,12 +795,12 @@ class MplayerCtrl:
 
     def _start_process(self, media_file, mplayer_args):
         if not mplayer_args is None:
-            args = [self.mplayer_path, '-msglevel', 'all=4']
+            args = [self.mplayer_path, '-msglevel', self.MSGLEVEL]
             args.extend(mplayer_args)
         else:
             args = [self.mplayer_path, '-slave',
                     '-noconsolecontrols', '-idle',
-                    '-msglevel', 'all=4']
+                    '-msglevel', self.MSGLEVEL]
         # required args
         for tup in [('-vo', self.VO_DRIVER), ('-ao', self.AO_DRIVER),
                     ('-slave', False),

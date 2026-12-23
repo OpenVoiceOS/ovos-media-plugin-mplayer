@@ -1,0 +1,33 @@
+>>> loadfile file:///m/damaged.mp3
+get_path('damaged.mp3.conf') -> '/root/.mplayer/damaged.mp3.conf'
+
+Playing file:///m/damaged.mp3.
+get_path('sub/') -> '/root/.mplayer/sub/'
+libavformat version 59.27.100 (external)
+Audio only file format detected.
+get_path('sub/') -> '/root/.mplayer/sub/'
+==========================================================================
+Opening audio decoder: [mpg123] MPEG 1.0/2.0/2.5 layers I, II, III
+AUDIO: 44100 Hz, 2 ch, s16le, 64.0 kbit/4.54% (ratio: 8000->176400)
+Selected audio codec: [mpg123] afm: mpg123 (MPEG 1.0/2.0/2.5 layers I, II, III)
+==========================================================================
+AO: [null] 44100Hz 2ch s16le (2 bytes per sample)
+AO: Description: Null audio output
+AO: Author: Tobias Diedrich <ranma+mplayer@tdiedrich.de>
+Video: no video
+Freeing 0 unused video chunks.
+Starting playback...
+
+*** uninit(0x2)
+AO: [null] 8000Hz 2ch s16le (2 bytes per sample)
+AO: Description: Null audio output
+AO: Author: Tobias Diedrich <ranma+mplayer@tdiedrich.de>
+
+*** uninit(0x2)
+AO: [null] 44100Hz 2ch s16le (2 bytes per sample)
+AO: Description: Null audio output
+AO: Author: Tobias Diedrich <ranma+mplayer@tdiedrich.de>
+EOF code: 1  
+
+
+*** uninit(0x1642)

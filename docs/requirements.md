@@ -40,16 +40,11 @@ Each backend starts one mplayer process when it is made. `shutdown()` ends the p
 
 ## What the tests cover
 
-No test starts a real mplayer. The tests drive the real `mplayerlib` and replace `subprocess.Popen` with the fake process in `test/fake_mplayer.py`, and `urlopen` with a fake that does not open the URI. No result in the tests comes from a real mplayer.
+No test starts a real mplayer. `test/data` holds the stdout of MPlayer 1.5 (Debian 12) for a natural end, a stop, a replaced track, files that do not open, a damaged file, a radio stream with titles and a video on a machine with no sound card. `test/test_recordings.py` replays them through the real `mplayerlib`.
 
-The fake process writes what `mplayerlib` expects to read:
+The other tests use the fake process in `test/fake_mplayer.py`, which writes the same lines as the recordings. `urlopen` is a fake that does not open the URI. [Playback events](events.md) lists the lines.
 
-- After `loadfile`: a blank line when a file plays, then `Starting playback...`.
-- After `stop`: a blank line when a file plays.
-- At the end of a file: a blank line.
-- After `get_time_pos` and `get_time_length`: an `ANS_TIME_POSITION` or `ANS_LENGTH` line.
-
-The reader thread of `mplayerlib` reads these lines after the command returns. The conformance test holds the output of the fake until `settle()`, so a verb can come between a command and the lines that it causes.
+The reader thread of `mplayerlib` reads the lines after the command returns. The conformance test holds the output of the fake until `settle()`, so a verb can come between a command and the lines that it causes.
 
 `test/test_conformance.py` runs the [MediaBackend conformance harness](https://github.com/OpenVoiceOS/ovoscope/blob/dev/docs/media-backend-conformance.md) of ovoscope on the audio and the video backend.
 

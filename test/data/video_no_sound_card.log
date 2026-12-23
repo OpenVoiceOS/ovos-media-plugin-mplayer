@@ -1,0 +1,65 @@
+>>> loadfile file:///m/video.avi
+Creating config file: /root/.mplayer/config
+MPlayer UNKNOWN-12 (C) 2000-2023 MPlayer Team
+CPUflags:  MMX: 1 MMX2: 1 3DNow: 0 3DNowExt: 0 SSE: 1 SSE2: 1 SSE3: 1 SSSE3: 1 SSE4: 1 SSE4.2: 1 AVX: 1
+Compiled with runtime CPU detection.
+get_path('codecs.conf') -> '/root/.mplayer/codecs.conf'
+Using built-in default codecs.conf.
+get_path('fonts') -> '/root/.mplayer/fonts'
+Configuration: --prefix=/usr --confdir=/etc/mplayer --enable-debug --enable-xvmc --enable-menu --disable-arts --language=all --disable-libmpeg2-internal --disable-ffmpeg_a --disable-esd --extra-cflags=-g -O2 -ffile-prefix-map=/build/mplayer-g5Fmxq/mplayer-1.5+svn38408=. -fstack-protector-strong -Wformat -Werror=format-security -Wdate-time -D_FORTIFY_SOURCE=2 --extra-ldflags=-Wl,-z,relro -Wl,-z,now --enable-runtime-cpudetection --enable-joystick --enable-radio --enable-radio-capture --disable-gui
+CommandLine: '-msglevel' 'all=4:global=6:cplayer=7' '-vo' 'null' '-ao' 'alsa' '-slave' '-idle'
+Using nanosleep() timing
+Terminal type `unknown' is not defined.
+get_path('input.conf') -> '/root/.mplayer/input.conf'
+get_path('video.avi.conf') -> '/root/.mplayer/video.avi.conf'
+
+Playing file:///m/video.avi.
+get_path('sub/') -> '/root/.mplayer/sub/'
+libavformat version 59.27.100 (external)
+AVI file format detected.
+[aviheader] Video stream found, -vid 0
+[aviheader] Audio stream found, -aid 1
+VIDEO:  [FMP4]  64x64  24bpp  25.000 fps   70.5 kbps ( 8.6 kbyte/s)
+[V] filefmt:3  fourcc:0x34504D46  size:64x64  fps:25.000  ftime:=0.0400
+==========================================================================
+Opening video decoder: [ffmpeg] FFmpeg's libavcodec codec family
+libavcodec version 59.37.100 (external)
+Selected video codec: [ffodivx] vfm: ffmpeg (FFmpeg MPEG-4)
+==========================================================================
+Clip info:
+ Software: Lavf63.16.100
+get_path('sub/') -> '/root/.mplayer/sub/'
+==========================================================================
+Opening audio decoder: [mpg123] MPEG 1.0/2.0/2.5 layers I, II, III
+AUDIO: 44100 Hz, 2 ch, s16le, 64.0 kbit/4.54% (ratio: 8000->176400)
+Selected audio codec: [mpg123] afm: mpg123 (MPEG 1.0/2.0/2.5 layers I, II, III)
+==========================================================================
+
+*** uninit(0x400)
+Audio: no sound
+Freeing 0 unused audio chunks.
+Starting playback...
+vo_debug: query(Planar YV12) returned 0x401 (i=0) 
+vo_debug: query(Planar YV12) returned 0x401 (i=0) 
+vo_debug: query(Planar I420) returned 0x401 (i=1) 
+vo_debug: query(Planar IYUV) returned 0x401 (i=2) 
+VDec: using Planar YV12 as output csp (no 0)
+Movie-Aspect is 1.00:1 - prescaling to correct movie aspect.
+VO Config (64x64->64x64,flags=0,'MPlayer',0x32315659)
+VO: [null] 64x64 => 64x64 Planar YV12 
+VO: Description: Null video output
+VO: Author: Aaron Holtzman <aholtzma@ess.engr.uvic.ca>
+vo_debug: query(Planar YV12) returned 0x401 (i=0) 
+vo_debug: query(Planar YV12) returned 0x401 (i=0) 
+vo_debug: query(Planar I420) returned 0x401 (i=1) 
+vo_debug: query(Planar IYUV) returned 0x401 (i=2) 
+VDec: using Planar YV12 as output csp (no 0)
+Movie-Aspect is 1.00:1 - prescaling to correct movie aspect.
+VO Config (64x64->64x64,flags=0,'MPlayer',0x32315659)
+VO: [null] 64x64 => 64x64 Planar YV12 
+VO: Description: Null video output
+VO: Author: Aaron Holtzman <aholtzma@ess.engr.uvic.ca>
+EOF code: 1  
+
+
+*** uninit(0x1A41)
