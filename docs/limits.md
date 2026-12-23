@@ -1,31 +1,34 @@
 # Known limits
 <!-- agent-hint
-covers: the known limits of the mplayer plugin, each with its open issue or its code line
-source: ovos_plugin_mplayer/, test/, gh issue list -R OpenVoiceOS/ovos-media-plugin-mplayer
+covers: the limits of the plugin that a user can meet, with the open issue where one exists
+source: ovos_plugin_mplayer/__init__.py, ovos_plugin_mplayer/audio.py, ovos_plugin_mplayer/mplayerlib.py, gh issue list -R OpenVoiceOS/ovos-media-plugin-mplayer
 generated: no
-verify: test -f test/data/radio.log && grep -q 'EOF code: ' ovos_plugin_mplayer/mplayerlib.py
+verify: python3 docs/check_examples.py
 see: index.md
 -->
 
-This page lists the limits of the plugin that a user can meet, and the issue that tracks each one.
+This page lists the limits of the plugin that a user can meet. A limit with an open issue links it.
 
-## Example
+## All backends
 
-```bash
-gh issue list -R OpenVoiceOS/ovos-media-plugin-mplayer --state open
-```
-
-## Limits
-
-| Limit | Where | Issue |
+| Limit | Code | Issue |
 | :--- | :--- | :--- |
-| The test suite starts no real mplayer. It replays the stdout of MPlayer 1.5, recorded with a null audio output. | `test/data/` | none |
-| A file that breaks off, such as a truncated download, reports `END_OF_MEDIA`. mplayer writes the same `EOF code: 1` for it as for a natural end. | `MplayerStdoutEvents.run` | none |
-| A playlist file, such as `.m3u` or `.pls`, reports `ERROR`. mplayer does not play a playlist that `loadfile` names. | `MplayerCtrl.loadfile` | none |
-| The end of a track whose end line arrives after the next `loadfile` reports nothing. When a track ends and the host loads the next one before the reader thread reads the end line, the host gets no `END_OF_MEDIA` for it. | `MplayerBaseService.handle_media_finished` | none |
-| After a natural end, `play()` with no `load_track()` starts the track again. A `stop()` before the start line returns `True`, but the template forwards the late `TRACK_START`, and the end reports `END_OF_MEDIA`, not `STOPPED`. ovos-media calls `load_track()` before each `play()`, so it does not reach this order. | `MediaBackend.play` of ovos-plugin-manager | [ovos-plugin-manager#511](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/511) |
-| `load_track` opens the URI with `urlopen` to follow redirects before `loadfile`. A URI that `urlopen` cannot open does not load. | `MplayerCtrl.loadfile` | none |
-| The plugin accepts only the `file`, `http` and `https` schemes. | `supported_uris()` | none |
+| When the mplayer process dies during a track, the plugin reports nothing. No later track plays. | `MplayerStdoutEvents.run` | [#49](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/issues/49) |
+| After a track starts, the plugin reports no error. A track that breaks off counts as a normal end. | `handle_media_finished` | none |
+| A playlist file, such as `.m3u` or `.pls`, does not play. The plugin sends `loadfile`, never `loadlist`. | `MplayerCtrl.loadfile` | none |
+| The plugin replaces each `https` in the URI with `ffmpeg://https`. A URI with `https` in its path or query reaches mplayer changed. | `MplayerCtrl.loadfile` | none |
+| The plugin opens the URI with `urlopen` with no timeout. A server that does not answer can block the load. | `MplayerCtrl.loadfile` | none |
+| The volume values are fixed: 100 for each track, and 50 while OVOS listens or speaks. | `low_volume`, `normal_volume` | none |
+| The output drivers are fixed, with `-ao alsa,` for audio. | `AO_DRIVER`, `VO_DRIVER` | none |
+
+## Legacy ovos-audio backend
+
+| Limit | Code | Issue |
+| :--- | :--- | :--- |
+| A stop before mplayer starts a stream is lost, and the stream plays. | `MplayerAudioService.stop` | [#50](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/issues/50) |
+| A stop and a play with no pause between them can report a false end for the new track. | `handle_media_finished` | [#51](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer/issues/51) |
+| A backward seek past the start of the track raises `AnsError`, and the position does not change. | `MplayerAudioService.set_track_position` | none |
+| When mplayer cannot play a file that opened, the backend reports nothing. | `MplayerAudioService.__init__` | none |
 
 ---
 [← Legacy ovos-audio](legacy-audio.md) · [Home](index.md)

@@ -1,50 +1,73 @@
 # System requirements
 <!-- agent-hint
-covers: what the machine needs for real mplayer playback, the URI schemes, and what the tests cover
-source: ovos_plugin_mplayer/__init__.py:MplayerBaseService, ovos_plugin_mplayer/mplayerlib.py, pyproject.toml
+covers: the mplayer program, how the plugin starts it, the URIs that play, and what the tests cover
+source: ovos_plugin_mplayer/__init__.py:MplayerBaseService, ovos_plugin_mplayer/mplayerlib.py:MplayerCtrl, pyproject.toml, test/
 generated: no
-verify: grep -q "return \['file', 'http', 'https'\]" ovos_plugin_mplayer/__init__.py && grep -q 'ovos-plugin-manager>=3.2.4a1' pyproject.toml
+verify: python3 docs/check_examples.py
 see: events.md
 -->
 
 This page tells you what the machine needs before the plugin can play a track.
 
-## Example
+## Check for mplayer
 
 ```bash
 command -v mplayer
 ```
 
-When this command prints a path, the plugin can start mplayer. When it prints nothing, install mplayer from the package manager of your system first.
+The command prints a path when mplayer is on the `PATH`. If it prints nothing, install `mplayer` with the package manager of your system. The Python package does not supply it.
 
-## Steps
+For video, run the service in a session that has a display.
 
-1. Install the `mplayer` program. The Python package does not supply it.
-2. Install the plugin in the same Python environment as ovos-media or ovos-audio.
-3. For video, run the service in a session that has a display. mplayer opens its own window.
+## How the plugin starts mplayer
+
+Each backend starts one mplayer process when it is made. `shutdown()` ends the process. With both ovos-media backends loaded, two processes run.
+
+The audio backends use this command line:
+
+```text
+mplayer -msglevel all=4:global=6:cplayer=7 -novideo -vo xmega,xv, -ao alsa, -slave -idle
+```
+
+The video backend uses this command line:
+
+```text
+mplayer -msglevel all=4:global=6:cplayer=7 -vo xmega,xv, -ao alsa, -slave -idle
+```
+
+No configuration key changes the program name, the `-vo` value or the `-ao` value.
+
+If mplayer is not on the `PATH`, the backend does not load. ovos-media logs `Failed to load` with the entry-point name. ovos-audio logs `Failed to load audio service`.
+
+The plugin does not start a second mplayer process when the first one dies. See [Known limits](limits.md).
+
+## URIs
+
+The backends accept the `file`, `http` and `https` schemes. Write a local file as a `file://` URI, not as a bare path.
+
+Before `loadfile`, the plugin opens the URI with the Python `urlopen` function. This step follows HTTP redirects, and mplayer gets the final URL. A URI that `urlopen` cannot open does not load. A missing file and an HTTP error are two examples.
+
+The plugin gives an `https` URL to mplayer as `ffmpeg://https://...`.
 
 ## Reference
 
 | Item | Value | Source |
 | :--- | :--- | :--- |
-| System program | `mplayer`, started in `-slave -idle` mode | `mplayerlib.MplayerCtrl` |
-| Python dependencies | `ovos-plugin-manager>=3.2.4a1,<4.0.0` | `pyproject.toml` |
+| Python dependency | `ovos-plugin-manager>=3.2.4a1,<4.0.0` | `pyproject.toml` |
 | URI schemes | `file`, `http`, `https` | `supported_uris()` |
 | Seek | yes (`can_seek = True`) | `MplayerBaseService` |
 | Pause | yes (`can_pause = True`) | `MplayerBaseService` |
-| Audio backend | starts mplayer with `-novideo` | `MplayerBaseService.__init__` |
-
-`mplayerlib` imports `pyee`. The plugin does not declare `pyee`: `ovos-plugin-manager` installs it through `ovos-bus-client` and `ovos-utils`.
-
-Each backend starts one mplayer process when it is made. `shutdown()` ends the process.
 
 ## What the tests cover
 
-No test starts a real mplayer. `test/data` holds the stdout of MPlayer 1.5 (Debian 12) for a natural end, a stop, a replaced track, files that do not open, a damaged file, a radio stream with titles and a video on a machine with no sound card. `test/test_recordings.py` replays them through the real `mplayerlib`.
+No test starts a real mplayer. `test/data` holds the output of MPlayer 1.5 (Debian 12), and `test/test_recordings.py` replays it through the real `mplayerlib`. The recordings cover these cases:
 
-The other tests use the fake process in `test/fake_mplayer.py`, which writes the same lines as the recordings. `urlopen` is a fake that does not open the URI. [Playback events](events.md) lists the lines.
+- a natural end, a stop and a replaced track
+- files that do not open, and a damaged file
+- a radio stream with titles
+- a video on a machine with no sound card
 
-The reader thread of `mplayerlib` reads the lines after the command returns. The conformance test holds the output of the fake until `settle()`, so a verb can come between a command and the lines that it causes.
+The conformance, engine event and legacy play tests use the fake process in `test/fake_mplayer.py`. `test/test_e2e.py` and `test/unittests/test_backends.py` replace `MplayerCtrl` with a mock.
 
 `test/test_conformance.py` runs the [MediaBackend conformance harness](https://github.com/OpenVoiceOS/ovoscope/blob/dev/docs/media-backend-conformance.md) of ovoscope on the audio and the video backend.
 

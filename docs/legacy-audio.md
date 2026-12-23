@@ -1,19 +1,20 @@
 # Legacy ovos-audio
 <!-- agent-hint
-covers: the mycroft.plugin.audioservice entry point, its config and how it reports playback to ovos-audio
+covers: the mycroft.plugin.audioservice backend, its configuration and how it reports playback to ovos-audio
 source: pyproject.toml, ovos_plugin_mplayer/audio.py
 generated: no
-verify: grep -q '^ovos_mplayer = "ovos_plugin_mplayer.audio"' pyproject.toml && grep -q "in \['mplayer', 'ovos_mplayer'\]" ovos_plugin_mplayer/audio.py && grep -q "backends\[b\].get('active', True)" ovos_plugin_mplayer/audio.py
+verify: python3 docs/check_examples.py
 see: limits.md
 -->
 
-This page tells you how to use the plugin with the legacy `ovos-audio` service instead of ovos-media.
+This page tells you how to use the plugin with the legacy `ovos-audio` service instead of ovos-media. The legacy backend plays audio only.
 
 ## Example
 
 ```json
 {
   "Audio": {
+    "default-backend": "mplayer",
     "backends": {
       "mplayer": {
         "type": "ovos_mplayer",
@@ -27,30 +28,36 @@ This page tells you how to use the plugin with the legacy `ovos-audio` service i
 ## Steps
 
 1. Install the plugin in the environment of `ovos-audio`.
-2. Add a backend entry with `"type": "ovos_mplayer"` (or `"mplayer"`) under the `backends` block that ovos-audio reads.
+2. Add the backend entry from the example to `mycroft.conf`.
 3. Restart ovos-audio.
 
-## Reference
+This plugin needs `ovos-plugin-manager` 3.2.4a1 or later. `ovos-audio` 1.2.0 requires a version below 3.0.0, so use a prerelease of `ovos-audio`.
 
-| Item | Value |
+## Configuration
+
+| Key | Default | Effect |
+| :--- | :--- | :--- |
+| `Audio.backends.<name>.type` | none | `ovos_mplayer` or `mplayer` selects this backend. |
+| `Audio.backends.<name>.active` | `true` | `false` does not load the entry. |
+| `Audio.default-backend` | none | ovos-audio uses the backend with this name when the request names no other backend. |
+| `enable_old_audioservice` | `true` | ovos-audio starts the legacy service only when this is `true`. |
+
+`load_service` makes one `MplayerAudioService`, and thus one mplayer process, for each active entry of this type.
+
+## How the legacy service reports playback
+
+| What happens | What the backend does |
 | :--- | :--- |
-| Entry-point group | `mycroft.plugin.audioservice` |
-| Entry-point name | `ovos_mplayer`, which points to the module `ovos_plugin_mplayer.audio` |
-| Loader | `load_service(base_config, bus)` makes one `MplayerAudioService` for each entry in `backends` |
-| Accepted `type` values | `mplayer`, `ovos_mplayer` |
-| `active` default | `true`: an entry with no `active` key loads |
+| mplayer writes a start line | Calls the track callback with `"track"` |
+| mplayer writes an `EOF code` line after a start line | Calls the track callback with `None`, then `ocp_stop()` |
+| `urlopen` cannot open the URI | `play()` raises, and ovos-audio marks the media invalid |
+| mplayer cannot play a file that opened | Nothing |
 
-`MplayerAudioService` is a class of its own on the v1 `AudioBackend` template. It shares `mplayerlib` with the ovos-media backends, but no playback code.
+`get_track_position()` and `get_track_length()` answer in milliseconds. They answer `None` when nothing plays or mplayer gives no answer. The length of a stream with no length is `0`.
 
-### How the legacy service reports playback
+`stop()` returns `False` and sends nothing when mplayer did not start a track. Volume ducking sets the mplayer volume to 50, and then back to 100.
 
-| What happens | Call |
-| :--- | :--- |
-| mplayer writes a start line | `_track_start_callback("track")` |
-| mplayer writes an `EOF code` line after a start line | `_track_start_callback(None)`, then `ocp_stop()` |
-| mplayer cannot open the file | nothing |
-
-`get_track_length()` answers `0` for a stream, and `None` when nothing plays.
+`MplayerAudioService` uses the `AudioBackend` template of `ovos-plugin-manager`. It shares `mplayerlib` with the ovos-media backends, but no playback code.
 
 ---
 [← Playback events](events.md) · [Home](index.md) · [Known limits →](limits.md)
