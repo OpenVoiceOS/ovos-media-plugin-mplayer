@@ -28,7 +28,7 @@ This page tells you how to use the plugin with the legacy `ovos-audio` service i
 ## Steps
 
 1. Install the plugin in the environment of `ovos-audio`.
-2. Add the backend entry from the example to `mycroft.conf`.
+2. Add the `Audio` keys from the example to `mycroft.conf`.
 3. Restart ovos-audio.
 
 This plugin needs `ovos-plugin-manager` 3.2.4a1 or later. `ovos-audio` 1.2.0 requires a version below 3.0.0, so use a prerelease of `ovos-audio`.
@@ -39,7 +39,7 @@ This plugin needs `ovos-plugin-manager` 3.2.4a1 or later. `ovos-audio` 1.2.0 req
 | :--- | :--- | :--- |
 | `Audio.backends.<name>.type` | none | `ovos_mplayer` or `mplayer` selects this backend. |
 | `Audio.backends.<name>.active` | `true` | `false` does not load the entry. |
-| `Audio.default-backend` | none | ovos-audio uses the backend with this name when the request names no other backend. |
+| `Audio.default-backend` | `mpv` | ovos-audio uses the backend with this name when the request names no other backend. When no loaded backend has this name, it uses the first loaded backend. The value `mpv` comes from the default `mycroft.conf` of `ovos-config`. |
 | `enable_old_audioservice` | `true` | ovos-audio starts the legacy service only when this is `true`. |
 
 `load_service` makes one `MplayerAudioService`, and thus one mplayer process, for each active entry of this type.
@@ -57,7 +57,7 @@ This plugin needs `ovos-plugin-manager` 3.2.4a1 or later. `ovos-audio` 1.2.0 req
 
 `stop()` returns `False` and sends nothing when mplayer did not start a track. Volume ducking sets the mplayer volume to 50, and then back to 100.
 
-`MplayerAudioService` uses the `AudioBackend` template of `ovos-plugin-manager`. It shares `mplayerlib` with the ovos-media backends, but no playback code.
+`MplayerAudioService` uses the `AudioBackend` template of `ovos-plugin-manager`. It shares `mplayerlib` and the `ask_seconds` function with the ovos-media backends. `ask_seconds` reads the position and the length. It shares no other code with them.
 
 ---
 [← Playback events](events.md) · [Home](index.md) · [Known limits →](limits.md)

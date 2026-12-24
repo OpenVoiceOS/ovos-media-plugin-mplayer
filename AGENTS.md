@@ -26,18 +26,17 @@ python3 docs/check_examples.py
 
 The tests need no `mplayer` program.
 
-`.github/workflows/build-tests.yml` installs the `test` extra and runs `test/`. `coverage.yml` measures `ovos_plugin_mplayer`. `lint.yml` runs ruff. No workflow runs `docs/check_examples.py`.
+`.github/workflows/build-tests.yml` installs the `test` extra and runs `test/`. `coverage.yml` measures `ovos_plugin_mplayer`. `lint.yml` runs ruff. No workflow runs `docs/check_examples.py`. `opm-check.yml` imports the two `opm.media.*` classes and reports the result. A failed import does not fail the job.
 
 ## Rules that a test or a workflow enforces
 
 - The `opm.media.*` entry points use `module:Class`. The legacy entry point names a module that has `load_service` (`test/unittests/test_entry_points.py`).
 - The recordings in `test/data` give the events that `test/test_recordings.py` asserts.
 - Both ovos-media backends pass the ovoscope `MediaBackend` conformance harness (`test/test_conformance.py`).
-- `opm-check.yml` loads and validates the plugin `ovos-media-plugin-mplayer`.
-- `license_check.yml` and `pip_audit.yml` check the dependencies.
+- `license_check.yml` fails on a dependency with a forbidden license. `pip_audit.yml` only warns about a dependency with a known vulnerability.
 
 ## Notes
 
 - The ovos-media backends report through `report` and `report_track_end`. They send no state message on the bus.
 - The handlers of mplayer events run on the reader thread. A `get_*` query from that thread gets no answer.
-- The legacy backend and the ovos-media backends share `mplayerlib`, but no playback code.
+- The legacy backend and the ovos-media backends share `mplayerlib` and `ask_seconds` in `__init__.py`. They share no other code.
