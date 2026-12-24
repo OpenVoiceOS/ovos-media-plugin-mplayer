@@ -1,0 +1,18 @@
+>>> loadfile file:///m/missing.mp3
+get_path('missing.mp3.conf') -> '/root/.mplayer/missing.mp3.conf'
+
+Playing file:///m/missing.mp3.
+get_path('sub/') -> '/root/.mplayer/sub/'
+
+
+*** uninit(0x0)
+>>> loadfile file:///m/noise.mp3
+get_path('noise.mp3.conf') -> '/root/.mplayer/noise.mp3.conf'
+
+Playing file:///m/noise.mp3.
+get_path('sub/') -> '/root/.mplayer/sub/'
+libavformat version 59.27.100 (external)
+libavformat file format detected.
+
+
+*** uninit(0x40)
