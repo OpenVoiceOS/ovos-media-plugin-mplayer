@@ -48,8 +48,9 @@ This plugin needs `ovos-plugin-manager` 3.2.4a1 or later. `ovos-audio` 1.2.0 req
 
 | What happens | What the backend does |
 | :--- | :--- |
-| mplayer writes a start line | Calls the track callback with `"track"` |
-| mplayer writes an `EOF code` line after a start line | Calls the track callback with `None`, then `ocp_stop()` |
+| mplayer writes a start line for the current request | Calls the track callback with `"track"` |
+| mplayer writes an `EOF code` line for the current request after a start line | Calls the track callback with `None`, then `ocp_stop()` |
+| A start or end arrives for a track replaced by a newer play request | Ignores it, even if both requests used the same URI |
 | `urlopen` cannot open the URI | `play()` raises, and ovos-audio marks the media invalid |
 | mplayer cannot play a file that opened | Nothing |
 
