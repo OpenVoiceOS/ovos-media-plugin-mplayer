@@ -4,12 +4,12 @@ import os
 import unittest
 from unittest.mock import patch
 
+from fake_mplayer import FakeMplayer, FakeUrlopen
 from ovos_utils.fakebus import FakeBus
 from ovos_utils.ocp import MediaState, PlayerState
 
 from ovos_plugin_mplayer import mplayerlib
 from ovos_plugin_mplayer.audio import MplayerAudioService, load_service
-from fake_mplayer import FakeMplayer, FakeUrlopen
 
 URI = "file:///tmp/a.wav"
 
@@ -63,6 +63,49 @@ class TestLegacyPlay(unittest.TestCase):
         self.assertEqual(self.tracks, ["track", None])
         self.assertEqual(self.states,
                          [PlayerState.STOPPED, MediaState.END_OF_MEDIA])
+
+    def test_late_stop_does_not_end_the_next_track(self):
+        self._play()
+        self.service.ocp_start()
+        self.fake.hold()
+        self.assertTrue(self.service.stop())
+        self.service.ocp_stop()
+        self.assertTrue(self.fake.settle())
+        self.states.clear()
+        self.tracks.clear()
+
+        next_uri = "file:///tmp/b.wav"
+        self.service.clear_list()
+        self.service.add_list([next_uri])
+        self.service.play()
+        self.service.ocp_start()
+        self.fake.release()
+        self.assertTrue(self.fake.settle())
+        self.assertEqual(self.service._now_playing, next_uri)
+        self.assertEqual(self.tracks, ["track"])
+        self.assertNotIn(MediaState.END_OF_MEDIA, self.states)
+
+        self.fake.finish()
+        self.assertTrue(self.fake.settle())
+        self.assertEqual(self.tracks, ["track", None])
+        self.assertEqual(self.states.count(MediaState.END_OF_MEDIA), 1)
+
+    def test_replaying_same_uri_ignores_the_replaced_load(self):
+        self._play()
+        self.tracks.clear()
+        self._play()
+        self.assertEqual(self.tracks, ["track"])
+        self.assertEqual(self.service._now_playing, URI)
+        self.fake.finish()
+        self.assertTrue(self.fake.settle())
+        self.assertEqual(self.tracks, ["track", None])
+
+    def test_failed_load_does_not_consume_the_next_start(self):
+        self.service.add_list([URI])
+        with patch.object(self.service.mpc, "loadfile", side_effect=OSError), self.assertRaises(OSError):
+            self.service.play()
+        self._play()
+        self.assertEqual(self.tracks, ["track"])
 
     def test_play_without_track_sends_nothing(self):
         self.service.play()
